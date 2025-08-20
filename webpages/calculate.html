@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en" ng-app="electricityApp">
+<head>
+  <meta charset="UTF-8">
+  <title>Electricity Bill | Calculate Bill</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://ajax.googleapis.com/ajax/libs/angularjs/1.8.3/angular.min.js"></script>
+</head>
+<body ng-controller="CalcController">
+  <div class="card-ui">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h2 class="page-title m-0">Calculate Bill</h2>
+      <span class="badge rounded-pill text-bg-light">Step 4 of 8</span>
+    </div>
+
+    <div ng-if="!customer"><div class="alert alert-warning">No customer in session. <a href="index.html" class="alert-link">Go to Form</a></div></div>
+
+    <div ng-if="customer">
+      <div class="summary-row"><span>Name:<strong style="margin-left: 40px;">{{customer.name}}</strong></span></div>
+      <div class="summary-row"><span>Units:<strong style="margin-left: 40px;">{{units}}</strong></span></div>
+      <div class="summary-row"><span>Tariff rate:<strong style="margin-left: 20px;">₹{{rate}} / unit</strong></span></div>
+
+      <div class="alert alert-primary mt-3">
+        <h5 class="m-0">Total Amount: ₹{{amount}}</h5>
+        <div class="small-muted" ng-if="backendAmount !== null">Backend says: ₹{{backendAmount}}</div>
+      </div>
+
+      <div class="d-flex gap-2 justify-content-end">
+        <a class="btn btn-outline-secondary" href="tariff.html">← Back</a>
+        <a class="btn btn-brand" href="generate.html">Proceed → Generate Bill</a>
+      </div>
+    </div>
+  </div>
+
+<script>
+angular.module('electricityApp', [])
+.controller('CalcController', function($scope, $http){
+  const c  = localStorage.getItem('customer');
+  const r  = localStorage.getItem('tariffRate');
+  $scope.customer = c ? JSON.parse(c) : null;
+  $scope.units = $scope.customer ? +$scope.customer.unitsConsumed : 0;
+  $scope.rate  = r ? +r : 0;
+
+  $scope.amount = +($scope.units * $scope.rate).toFixed(2);
+  localStorage.setItem('amount', String($scope.amount));
+
+  $scope.backendAmount = null;
+  // Optional: cross-check with backend calculation
+  if($scope.units >= 0){
+    $http.get('http://localhost:8083/api/electricity/calculate-bill/' + $scope.units)
+      .then(function(res){
+        // Expecting "Bill Amount for X units: ₹Y"
+        const m = (res.data || '').toString().match(/₹\s*([\d.]+)/);
+        $scope.backendAmount = m ? +m[1] : null;
+      });
+  }
+});
+</script>
+</body>
+</html>

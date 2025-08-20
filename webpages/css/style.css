@@ -1,0 +1,62 @@
+/* Global look & feel shared by all pages */
+:root {
+  --brand1: #6a11cb;
+  --brand2: #2575fc;
+  --ink: #222;
+}
+
+html, body {
+  height: 100%;
+}
+
+body {
+  font-family: 'Roboto', system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  background: linear-gradient(135deg, var(--brand1), var(--brand2));
+  color: #fff;
+  display: grid;
+  place-items: center;
+  padding: 2rem;
+}
+
+.card-ui {
+  background: #fff;
+  color: var(--ink);
+  width: 100%;
+  max-width: 760px;
+  border-radius: 16px;
+  box-shadow: 0 20px 40px rgba(0,0,0,.18);
+  padding: 2rem;
+}
+
+.page-title {
+  color: var(--brand2);
+  font-weight: 800;
+  letter-spacing: .3px;
+}
+
+.btn-brand {
+  background: var(--brand2);
+  border: 0;
+  border-radius: 12px;
+  padding: .75rem 1.1rem;
+  font-weight: 700;
+}
+
+.btn-brand:hover { background: #1a5edb; }
+
+.badge-soft { background: rgba(37,117,252,.08); color: var(--brand2); border: 1px solid rgba(37,117,252,.25); }
+
+.summary-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: .5rem 1rem;
+  align-items: center;
+  border-bottom: 1px dashed #e8e8ef;
+  padding: .5rem 0;
+}
+.summary-row:last-child { border-bottom: 0; }
+
+.small-muted { color: #6b7280; font-size: .9rem; }
+.modal-body {
+  border: 2px solid rgb(0, 119, 255);
+}

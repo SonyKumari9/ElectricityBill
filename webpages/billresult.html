@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en" ng-app="BillApp">
+<head>
+  <meta charset="UTF-8">
+  <title>Electricity Bill</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <script src="https://ajax.googleapis.com/ajax/libs/angularjs/1.8.2/angular.min.js"></script>
+  <style>
+    body { background-color:#f8f9fa; font-family:'Roboto',sans-serif; display:flex; justify-content:center; align-items:center; padding:30px; }
+    .bill { background:#fff; color:#000; padding:40px; border-radius:10px; box-shadow:0 0 20px rgba(0,0,0,0.2); width:600px; }
+    h2 { text-align:center; margin-bottom:10px; font-weight:bold; }
+    .amount { font-size:20px; font-weight:bold; color:#d9534f; }
+    .btn-print { margin-top:20px; width:100%; }
+    @media print { .btn-print{display:none} body{background:#fff;padding:0} .bill{box-shadow:none;border:1px solid #000;border-radius:0;width:100%} }
+  </style>
+</head>
+<body ng-controller="BillController">
+<div class="bill" ng-if="bill">
+  <div class="bill-header text-center">
+     <a class="btn btn-brand ms-auto" href="index.html"  style="margin-right: -450px; color: #d9534f; font-weight: 200px;">Exit </a>
+    <h2>Electricity Bill</h2>
+    <h4>Power Distribution Company Ltd.</h4>
+    <small>Bill Receipt</small>
+  </div>
+  <hr>
+  <div class="bill-details">
+    <p><strong>Bill ID:</strong> {{bill.billId || ('ID #' + bill.id)}}</p>
+    <p><strong>Name:</strong> {{bill.name}}</p>
+    <p><strong>Address:</strong> {{bill.address}}</p>
+    <p><strong>Email:</strong> {{bill.email}}</p>
+    <p><strong>Meter Number:</strong> {{bill.meterNumber}}</p>
+    <p><strong>Units Consumed:</strong> {{bill.units}}</p>
+    <p class="amount"><strong>Total Amount:</strong> ₹{{bill.amount}}</p>
+    <p><strong>Due Date:</strong> {{bill.dueDate | date:'mediumDate'}}</p>
+    <p><strong>Status:</strong>
+      <span class="badge" ng-class="bill.status==='PAID'?'bg-success':(bill.status==='OVERDUE'?'bg-danger':'bg-warning')">
+        {{bill.status}}
+      </span>
+    </p>
+    <div ng-if="bill.fine > 0">
+      <p><strong>Fine:</strong> ₹{{bill.fine}}</p>
+      <p><strong>Grand Total:</strong> ₹{{bill.grandTotal}}</p>
+    </div>
+  </div>
+  <hr>
+  <p class="text-center">
+  <em ng-if="bill.status=='OVERDUE'">
+    Please pay your bill before due date to avoid late payment charges.
+  </em>
+
+  <em ng-if="bill.status=='PAID'">
+    Thank you! Your payment has been received successfully.
+  </em>
+
+  <em ng-if="bill.status=='PENDING'">
+    Your bill is generated. Please pay before the due date to avoid late charges.
+  </em>
+</p>
+
+  <button class="btn btn-primary btn-print" onclick="window.print()">🖨 Print Bill</button>
+</div>
+
+<script>
+  var app = angular.module("BillApp", []);
+
+  app.controller("BillController", function($scope, $http) {
+    var API = "http://localhost:8083/api/electricity";
+
+    function qp(name){
+      var p = new URLSearchParams(window.location.search);
+      return p.get(name);
+    }
+
+    function normalizeDueDate(b){
+      if (b && b.dueDate) b.dueDate = new Date(b.dueDate);
+      return b;
+    }
+
+    function loadByNumericId(id){
+      $http.get(API + "/bill/" + id).then(function(res){
+        $scope.bill = normalizeDueDate(res.data);
+      }, console.error);
+    }
+
+    function loadLatestOrByBillId(billIdStr){
+      $http.get(API + "/bills").then(function(res){
+        var list = res.data || [];
+        if (billIdStr){
+          var found = list.find(function(x){ return x.billId === billIdStr; });
+          $scope.bill = normalizeDueDate(found || null);
+        } else if (list.length){
+          // db
+          list.sort(function(a,b){ return a.id - b.id; });
+          $scope.bill = normalizeDueDate(list[list.length - 1]);
+        }
+      }, console.error);
+    }
+
+    var idParam = qp("id");          
+    var billIdParam = qp("billId");  
+
+    if (idParam && /^\d+$/.test(idParam)){
+      loadByNumericId(idParam);
+    } else {
+      loadLatestOrByBillId(billIdParam);
+    }
+  });
+</script>
+
+</body>
+</html>

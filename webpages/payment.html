@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en" ng-app="electricityApp">
+<head>
+  <meta charset="UTF-8">
+  <title>Electricity Bill | Wait for Payment</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  
+  <script src="https://ajax.googleapis.com/ajax/libs/angularjs/1.8.3/angular.min.js"></script>
+</head>
+<body ng-controller="PaymentController">
+
+  <div class="container my-5">
+    <div class="card shadow rounded p-4 mx-auto" style="max-width: 600px;">
+      
+      <!-- Header -->
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="page-title m-0">Wait for Payment</h2>
+        <span class="badge rounded-pill text-bg-light">Step 7 of 8</span>
+      </div>
+
+      <!-- No Customer -->
+      <div ng-if="!customer">
+        <div class="alert alert-warning">
+          No customer in session. 
+          <a href="index.html" class="alert-link">Go to Form</a>
+        </div>
+      </div>
+
+      <!-- Customer Info -->
+      <div ng-if="customer">
+        <div class="summary-row mb-2"><span>Bill ID:<strong class="ms-2">{{billId}}</strong></span></div>
+        <div class="summary-row mb-2"><span>Name:<strong class="ms-2">{{customer.name}}</strong></span></div>
+        <div class="summary-row mb-2"><span>Units:<strong class="ms-2">{{units}}</strong></span></div>
+        <div class="summary-row mb-2"><span>Amount:<strong class="ms-2">₹{{amount}}</strong></span></div>
+        <div class="summary-row mb-2"><span>Due Date:<strong class="ms-2">{{dueDate | date:'mediumDate'}}</strong></span></div>
+        <div class="summary-row mb-2">
+          <span>Status:<strong class="ms-2">
+            <span class="badge" ng-class="status==='PAID'?'text-bg-success':(status==='PENDING'?'text-bg-warning':'text-bg-danger')">{{status}}</span>
+          </strong></span>
+        </div>
+
+        <!-- Status Info -->
+        <p class="text-center mt-3">
+          <em ng-if="status=='OVERDUE'">Your bill is overdue! Please pay immediately to avoid disconnection.</em>
+          <em ng-if="status=='PAID'">Your payment was successful. Thank you!</em>
+          <em ng-if="status=='PENDING'">Please pay your bill to avoid overdue charges.</em>
+        </p>
+
+        <!-- Action Buttons -->
+        <div class="d-flex flex-wrap gap-2 mt-3">
+          <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#paymentModal">Mark as PAID</button>
+          <button class="btn btn-outline-danger" ng-click="markOverdue()">Mark as OVERDUE</button>
+          <a class="btn btn-primary ms-auto" href="status.html">Proceed → Update Status</a>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Payment Modal -->
+  <!-- Payment Modal -->
+<div class="modal fade" id="paymentModal" tabindex="-1" aria-labelledby="paymentModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      
+      <div class="modal-header">
+        <h5 class="modal-title" id="paymentModalLabel">Payment Confirmation</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      
+      <div class="modal-body">
+        <div class="mb-3">
+          <label for="paymentAmount" class="form-label fw-bold">💰 Enter Payment Amount</label>
+          <input type="number" 
+                 id="paymentAmount" 
+                 class="form-control form-control-lg" 
+                 ng-model="paymentAmount" 
+                 placeholder="Enter amount in ₹">
+          <small class="text-muted">Your total bill is ₹{{amount}}</small>
+        </div>
+      </div>
+      
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-success" ng-click="confirmPayment()">Confirm Payment</button>
+      </div>
+    
+    </div>
+  </div>
+</div>
+
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+  angular.module('electricityApp', [])
+  .controller('PaymentController', function($scope, $http){
+    const c = localStorage.getItem('customer');
+    $scope.customer = c ? JSON.parse(c) : null;
+
+    $scope.billId = localStorage.getItem('billId');
+    $scope.amount = +localStorage.getItem('amount') || 0;
+    const dueISO = localStorage.getItem('dueDate');
+    $scope.dueDate = dueISO ? new Date(dueISO) : new Date();
+
+    $scope.status = localStorage.getItem('status') || 'PENDING';
+    $scope.paymentAmount = null;
+
+    
+    $scope.units = ($scope.customer && $scope.customer.unitsConsumed) 
+                    ? $scope.customer.unitsConsumed 
+                    : (+localStorage.getItem('units') || 0);
+
+    // Confirm payment inside modal
+    $scope.confirmPayment = function(){
+      if($scope.paymentAmount >= $scope.amount){
+        $scope.status = 'PAID';
+        localStorage.setItem('status', 'PAID');
+        localStorage.setItem('paymentAmount', $scope.paymentAmount);
+        bootstrap.Modal.getInstance(document.getElementById('paymentModal')).hide();
+        alert("Payment Successful!");
+
+        // ---- Save to backend DB ----
+        $scope.bill = {
+          billId: $scope.billId,
+          amount: $scope.amount,
+          paymentAmount: $scope.paymentAmount,
+          status: $scope.status,
+          dueDate: $scope.dueDate,
+          name: $scope.customer?.name,
+          email: $scope.customer?.email,
+          address: $scope.customer?.address,
+          meterNumber: $scope.customer?.meterNumber,
+          units: $scope.units,  
+          grandTotal: +localStorage.getItem('grandTotal') || $scope.amount
+        };
+
+        $http.post("http://localhost:8083/api/electricity/save-bill", $scope.bill)
+          .then(function(response) {
+            console.log("Bill saved successfully:", response.data);
+          }, function(error) {
+            console.error("Error saving bill:", error);
+          });
+      } else {
+        alert("Payment amount must be at least ₹" + $scope.amount);
+      }
+    };
+
+    // Mark overdue
+    $scope.markOverdue = function(){
+      $scope.status = 'OVERDUE';
+      localStorage.setItem('status', 'OVERDUE');
+
+      $scope.bill = {
+        billId: $scope.billId,
+        amount: $scope.amount,
+        status: $scope.status,
+        dueDate: $scope.dueDate,
+        name: $scope.customer?.name,
+        email: $scope.customer?.email,
+        address: $scope.customer?.address,
+        meterNumber: $scope.customer?.meterNumber,
+        units: $scope.units, 
+        grandTotal: +localStorage.getItem('grandTotal') || $scope.amount
+      };
+
+      $http.post("http://localhost:8083/api/electricity/save-bill", $scope.bill)
+        .then(function(response) {
+          console.log("Bill updated as OVERDUE:", response.data);
+        }, function(error) {
+          console.error("Error saving overdue bill:", error);
+        });
+    };
+  });
+  </script>
+</body>
+</html>
